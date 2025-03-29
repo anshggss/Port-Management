@@ -1,8 +1,8 @@
 
 import React from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { Button } from "@/components/ui/button";
-import { Ship, Menu, Bell, Sun, Moon, Search } from "lucide-react";
+import { Ship, Menu, Bell, Sun, Moon, Container, Map, Brain, BarChart, Settings } from "lucide-react";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useToast } from "@/hooks/use-toast";
@@ -10,6 +10,7 @@ import { useToast } from "@/hooks/use-toast";
 const Navbar: React.FC = () => {
   const isMobile = useIsMobile();
   const { toast } = useToast();
+  const location = useLocation();
   
   const [theme, setTheme] = React.useState<'light' | 'dark'>('light');
   
@@ -38,6 +39,15 @@ const Navbar: React.FC = () => {
       description: "You have 3 unread notifications.",
     });
   };
+
+  const navItems = [
+    { name: 'Dashboard', path: '/', icon: <Ship className="h-4 w-4" /> },
+    { name: 'Containers', path: '/containers', icon: <Container className="h-4 w-4" /> },
+    { name: 'Shipyards', path: '/shipyards', icon: <Map className="h-4 w-4" /> },
+    { name: 'AI Assistance', path: '/ai-assistance', icon: <Brain className="h-4 w-4" /> },
+    { name: 'Reports', path: '/reports', icon: <BarChart className="h-4 w-4" /> },
+    { name: 'Settings', path: '/settings', icon: <Settings className="h-4 w-4" /> },
+  ];
   
   return (
     <header className="sticky top-0 z-40 border-b bg-background/80 backdrop-blur-sm transition-all">
@@ -51,30 +61,20 @@ const Navbar: React.FC = () => {
         
         {!isMobile && (
           <nav className="mx-6 flex items-center space-x-4 lg:space-x-6 hidden md:flex">
-            <Link 
-              to="/" 
-              className="text-sm font-medium transition-colors hover:text-primary border-b-2 border-primary"
-            >
-              Dashboard
-            </Link>
-            <Link 
-              to="#" 
-              className="text-sm font-medium text-muted-foreground transition-colors hover:text-primary"
-            >
-              Containers
-            </Link>
-            <Link 
-              to="#" 
-              className="text-sm font-medium text-muted-foreground transition-colors hover:text-primary"
-            >
-              Vessels
-            </Link>
-            <Link 
-              to="#" 
-              className="text-sm font-medium text-muted-foreground transition-colors hover:text-primary"
-            >
-              Reports
-            </Link>
+            {navItems.map((item) => (
+              <Link 
+                key={item.path}
+                to={item.path} 
+                className={`flex items-center gap-1.5 text-sm font-medium transition-colors hover:text-primary ${
+                  location.pathname === item.path 
+                    ? 'text-foreground border-b-2 border-primary' 
+                    : 'text-muted-foreground'
+                }`}
+              >
+                {item.icon}
+                <span>{item.name}</span>
+              </Link>
+            ))}
           </nav>
         )}
         
@@ -106,30 +106,20 @@ const Navbar: React.FC = () => {
               </SheetTrigger>
               <SheetContent side="right">
                 <nav className="flex flex-col gap-4 mt-8">
-                  <Link 
-                    to="/" 
-                    className="flex items-center gap-2 px-3 py-2 text-sm rounded-md bg-primary/10 text-primary"
-                  >
-                    Dashboard
-                  </Link>
-                  <Link 
-                    to="#" 
-                    className="flex items-center gap-2 px-3 py-2 text-sm rounded-md hover:bg-muted"
-                  >
-                    Containers
-                  </Link>
-                  <Link 
-                    to="#" 
-                    className="flex items-center gap-2 px-3 py-2 text-sm rounded-md hover:bg-muted"
-                  >
-                    Vessels
-                  </Link>
-                  <Link 
-                    to="#" 
-                    className="flex items-center gap-2 px-3 py-2 text-sm rounded-md hover:bg-muted"
-                  >
-                    Reports
-                  </Link>
+                  {navItems.map((item) => (
+                    <Link 
+                      key={item.path}
+                      to={item.path} 
+                      className={`flex items-center gap-2 px-3 py-2 text-sm rounded-md ${
+                        location.pathname === item.path 
+                          ? 'bg-primary/10 text-primary' 
+                          : 'hover:bg-muted'
+                      }`}
+                    >
+                      {item.icon}
+                      <span>{item.name}</span>
+                    </Link>
+                  ))}
                 </nav>
               </SheetContent>
             </Sheet>
