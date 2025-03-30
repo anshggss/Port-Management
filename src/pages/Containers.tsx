@@ -16,7 +16,7 @@ const Containers = () => {
         <div className="flex flex-col gap-6">
           <div>
             <h1 className="text-3xl font-bold tracking-tight text-foreground">Container Management</h1>
-            <p className="text-muted-foreground">Track, add, modify, and organize your containers efficiently</p>
+            <p className="text-muted-foreground">Track arrivals, departures, schedule movements, and view container history</p>
           </div>
           
           <div className="animate-fade-in">
