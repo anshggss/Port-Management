@@ -107,7 +107,7 @@ const AIAssistant: React.FC = () => {
   
   return (
     <Card className="flex flex-col h-full overflow-hidden card-glass">
-      <CardHeader className="pb-2">
+      <CardHeader className="">
         <div className="flex items-center gap-2">
           <Brain className="h-5 w-5 text-primary animate-pulse-gentle" />
           <CardTitle>AI Assistant</CardTitle>
@@ -115,8 +115,8 @@ const AIAssistant: React.FC = () => {
         <CardDescription>Smart container management suggestions</CardDescription>
       </CardHeader>
       
-      <CardContent className="p-0 flex-grow overflow-hidden">
-        <ScrollArea className="h-[300px] p-4 pt-0">
+      <CardContent className="flex-grow overflow-hidden">
+        <ScrollArea className=" p-4 pt-0">
           <div className="space-y-4">
             {suggestions.map((suggestion) => (
               <div 
@@ -144,7 +144,7 @@ const AIAssistant: React.FC = () => {
         </ScrollArea>
       </CardContent>
       
-      <CardFooter className="pt-4 pb-2">
+      <CardFooter className="pb-2">
         <div className="flex w-full items-center space-x-2">
           <Input
             placeholder="Ask about container optimization..."

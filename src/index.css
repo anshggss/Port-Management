@@ -4,85 +4,88 @@
 @tailwind utilities;
 
 @layer base {
-  :root {
-    --background: 210 50% 98%;
-    --foreground: 215 25% 27%;
+ :root {
+  /* Discord Light Mode */
+  --background: 0 0% 100%;        /* White background */
+  --foreground: 223 7% 20%;       /* Dark text */
 
-    --card: 0 0% 100%;
-    --card-foreground: 215 25% 27%;
+  --card: 0 0% 98%;               /* Light card */
+  --card-foreground: 223 7% 20%;
 
-    --popover: 0 0% 100%;
-    --popover-foreground: 215 25% 27%;
+  --popover: 0 0% 98%;
+  --popover-foreground: 223 7% 20%;
 
-    --primary: 198 93% 60%;
-    --primary-foreground: 210 40% 98%;
+  --primary: 0 71% 73%;         /* Discord blurple */
+  --primary-foreground: 0 0% 100%;
 
-    --secondary: 214 32% 91%;
-    --secondary-foreground: 215 25% 27%;
+  --secondary: 220 6% 90%;        /* Light gray */
+  --secondary-foreground: 223 7% 20%;
 
-    --muted: 210 40% 96.1%;
-    --muted-foreground: 215 16% 47%;
+  --muted: 220 6% 92%;            /* Muted light gray */
+  --muted-foreground: 220 10% 40%; /* Softer text */
 
-    --accent: 172 66% 50%;
-    --accent-foreground: 210 40% 98%;
+  --accent: 0 71% 73%;          /* Same as primary */
+  --accent-foreground: 0 0% 100%;
 
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 210 40% 98%;
+  --destructive: 0 85% 60%;       /* Red for alerts */
+  --destructive-foreground: 0 0% 100%;
 
-    --border: 214.3 31.8% 91.4%;
-    --input: 214.3 31.8% 91.4%;
-    --ring: 198 93% 60%;
+  --border: 220 6% 85%;
+  --input: 220 6% 85%;
+  --ring: 235 86% 65%;
 
-    --radius: 0.75rem;
+  --radius: 0.5rem;
 
-    --sidebar-background: 0 0% 98%;
-    --sidebar-foreground: 240 5.3% 26.1%;
-    --sidebar-primary: 240 5.9% 10%;
-    --sidebar-primary-foreground: 0 0% 98%;
-    --sidebar-accent: 240 4.8% 95.9%;
-    --sidebar-accent-foreground: 240 5.9% 10%;
-    --sidebar-border: 220 13% 91%;
-    --sidebar-ring: 217.2 91.2% 59.8%;
-  }
+  --sidebar-background: 0 0% 96%;
+  --sidebar-foreground: 223 7% 20%;
+  --sidebar-primary: 235 86% 65%;
+  --sidebar-primary-foreground: 0 0% 100%;
+  --sidebar-accent: 0 0% 92%;
+  --sidebar-accent-foreground: 223 7% 20%;
+  --sidebar-border: 220 6% 85%;
+  --sidebar-ring: 235 86% 65%;
+}
 
-  .dark {
-    --background: 214 50% 10%;
-    --foreground: 210 40% 98%;
+.dark {
+  /* Discord Dark Mode */
+  --background: 240 1% 10%;        /* Dark gray background */
+  --foreground: 0 0% 100%;         /* White text */
 
-    --card: 214 35% 15%;
-    --card-foreground: 210 40% 98%;
+  --card: 223 6% 25%;              /* Slightly lighter than bg */
+  --card-foreground: 0 0% 100%;
 
-    --popover: 214 35% 15%;
-    --popover-foreground: 210 40% 98%;
+  --popover: 223 6% 25%;
+  --popover-foreground: 0 0% 100%;
 
-    --primary: 198 93% 60%;
-    --primary-foreground: 214 35% 15%;
+  --primary: 0 71% 73%;          /* Discord blurple */
+  --primary-foreground: 0 0% 100%;
 
-    --secondary: 217.2 32.6% 17.5%;
-    --secondary-foreground: 210 40% 98%;
+  --secondary: 223 6% 35%;         /* Muted gray */
+  --secondary-foreground: 0 0% 100%;
 
-    --muted: 217.2 32.6% 17.5%;
-    --muted-foreground: 215 20.2% 65.1%;
+  --muted: 223 6% 30%;             /* Dimmed gray */
+  --muted-foreground: 220 10% 65%; /* Softer gray text */
 
-    --accent: 172 66% 50%;
-    --accent-foreground: 214 35% 15%;
+  --accent: 0 71% 73%;           /* Accent same as primary */
+  --accent-foreground: 0 0% 100%;
 
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 210 40% 98%;
+  --destructive: 0 85% 60%;        /* Red for alerts */
+  --destructive-foreground: 0 0% 100%;
 
-    --border: 217.2 32.6% 17.5%;
-    --input: 217.2 32.6% 17.5%;
-    --ring: 198 93% 60%;
+  --border: 223 6% 35%;
+  --input: 223 6% 35%;
+  --ring: 235 86% 65%;
 
-    --sidebar-background: 214 50% 10%;
-    --sidebar-foreground: 210 40% 98%;
-    --sidebar-primary: 198 93% 60%;
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 214 35% 15%;
-    --sidebar-accent-foreground: 210 40% 98%;
-    --sidebar-border: 214 35% 15%;
-    --sidebar-ring: 198 93% 60%;
-  }
+  --sidebar-background: 223 7% 15%;   /* Dark sidebar */
+  --sidebar-foreground: 0 0% 100%;
+  --sidebar-primary: 235 86% 65%;     /* Highlight color */
+  --sidebar-primary-foreground: 0 0% 100%;
+  --sidebar-accent: 223 6% 25%;
+  --sidebar-accent-foreground: 0 0% 100%;
+  --sidebar-border: 223 6% 25%;
+  --sidebar-ring: 235 86% 65%;
+}
+
 }
 
 @layer base {
@@ -96,26 +99,33 @@
 }
 
 @layer components {
-  .ocean-gradient {
-    @apply bg-gradient-to-br from-ocean-700 via-ocean-800 to-ocean-900;
+  /* Gradient background (Discord vibes with blurple + dark gray) */
+  .discord-gradient {
+    @apply bg-gradient-to-br from-primary via-[hsl(223,7%,20%)] to-[hsl(223,7%,15%)];
   }
   
+  /* Glass card effect adjusted for Discord */
   .card-glass {
-    @apply bg-white/80 dark:bg-ocean-900/40 backdrop-blur-sm border border-white/20 dark:border-ocean-800/30 shadow-lg;
+    @apply bg-white/80 dark:bg-[hsl(223,7%,20%)]/40 
+           backdrop-blur-sm 
+           border border-white/20 dark:border-[hsl(223,6%,25%)]/30 
+           shadow-lg;
   }
   
+  /* Shine hover effect (kept same, works in both modes) */
   .shine-effect {
     position: relative;
     overflow: hidden;
+    contain: paint;
   }
   
   .shine-effect::after {
     content: '';
     position: absolute;
-    top: -50%;
-    left: -50%;
+    top: 0;
+    left: -100%;
     width: 200%;
-    height: 200%;
+    height: 100%;
     background: linear-gradient(
       to bottom right,
       rgba(255, 255, 255, 0) 0%,
@@ -131,23 +141,33 @@
     transform: rotate(30deg) translate(100%, 100%);
   }
 
+  /* Data Grid container */
   .data-grid-container {
     @apply w-full overflow-auto rounded-lg;
   }
   
+  /* Data grid itself */
   .data-grid {
     @apply w-full border-collapse;
   }
   
   .data-grid th {
-    @apply bg-ocean-50 dark:bg-ocean-900/60 text-ocean-900 dark:text-ocean-100 font-medium px-4 py-3 text-left;
+    @apply bg-muted dark:bg-[hsl(223,7%,25%)] 
+           text-foreground font-medium 
+           px-4 py-3 text-left;
   }
   
   .data-grid tr {
-    @apply border-b border-ocean-100 dark:border-ocean-800/30 transition-colors hover:bg-ocean-50/50 dark:hover:bg-ocean-800/20;
+    @apply border-b border-border 
+           transition-colors 
+           hover:bg-muted/50 dark:hover:bg-[hsl(223,7%,25%)]/50;
   }
   
   .data-grid td {
-    @apply px-4 py-3 text-ocean-800 dark:text-ocean-100;
+    @apply px-4 py-3 text-foreground;
   }
+}
+
+html {
+  overflow-y: scroll; /* Always show vertical scrollbar */
 }

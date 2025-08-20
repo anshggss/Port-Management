@@ -12,26 +12,31 @@ const Navbar: React.FC = () => {
   const { toast } = useToast();
   const location = useLocation();
   
-  const [theme, setTheme] = React.useState<'light' | 'dark'>('light');
-  
-  const toggleTheme = () => {
-    const newTheme = theme === 'light' ? 'dark' : 'light';
-    setTheme(newTheme);
-    document.documentElement.classList.toggle('dark');
-    
-    toast({
-      title: `${newTheme.charAt(0).toUpperCase() + newTheme.slice(1)} Mode Activated`,
-      description: `Switched to ${newTheme} mode for better visibility.`,
-    });
-  };
-  
-  React.useEffect(() => {
-    // Check system preference
-    if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
-      setTheme('dark');
-      document.documentElement.classList.add('dark');
-    }
-  }, []);
+  const [theme, setTheme] = React.useState<'light' | 'dark'>(() => {
+  // Initialize from localStorage or system preference
+  const stored = localStorage.getItem("theme") as 'light' | 'dark' | null;
+  if (stored) return stored;
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+});
+
+React.useEffect(() => {
+  // Apply theme class on mount & whenever it changes
+  if (theme === "dark") {
+    document.documentElement.classList.add("dark");
+  } else {
+    document.documentElement.classList.remove("dark");
+  }
+  localStorage.setItem("theme", theme);
+}, [theme]);
+
+const toggleTheme = () => {
+  setTheme(prev => (prev === "light" ? "dark" : "light"));
+  toast({
+    title: `${theme === "light" ? "Dark" : "Light"} Mode Activated`,
+    description: `Switched to ${theme === "light" ? "dark" : "light"} mode for better visibility.`,
+  });
+};
+
   
   const notificationClick = () => {
     toast({
@@ -62,18 +67,31 @@ const Navbar: React.FC = () => {
         {!isMobile && (
           <nav className="mx-6 flex items-center space-x-4 lg:space-x-6 hidden md:flex">
             {navItems.map((item) => (
-              <Link 
-                key={item.path}
-                to={item.path} 
-                className={`flex items-center gap-1.5 text-sm font-medium transition-colors hover:text-primary ${
-                  location.pathname === item.path 
-                    ? 'text-foreground border-b-2 border-primary' 
-                    : 'text-muted-foreground'
-                }`}
-              >
-                {item.icon}
-                <span>{item.name}</span>
-              </Link>
+              <Link
+  key={item.path}
+  to={item.path}
+  className={`group relative flex items-center gap-1.5 text-sm font-medium transition-colors hover:text-primary
+    ${location.pathname === item.path ? "text-foreground" : "text-muted-foreground"}
+  `}
+>
+  {item.icon}
+  <span>{item.name}</span>
+
+  {/* Animated underline */}
+  <span
+    className={`absolute left-0 -bottom-0.5 h-0.5 w-full bg-primary 
+      origin-left transform transition-transform duration-300 ease-out
+      ${location.pathname === item.path ? "scale-x-100" : "scale-x-0"} 
+      group-hover:scale-x-100
+    `}
+  />
+</Link>
+
+
+
+
+
+
             ))}
           </nav>
         )}

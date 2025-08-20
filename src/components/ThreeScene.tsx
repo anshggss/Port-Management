@@ -113,14 +113,17 @@ const ThreeScene: React.FC<ThreeSceneProps> = ({ className }) => {
     };
     
     // Create port grid with containers
-    for (let x = -gridSize; x <= gridSize; x++) {
-      for (let z = -gridSize; z <= gridSize; z++) {
-        // Skip the water area
-        if (Math.abs(x) > gridSize - 2 || Math.abs(z) > gridSize - 2) continue;
-        
-        createContainer(x * gridSpacing, z * gridSpacing);
-      }
-    }
+   // --- COOL DESIGN: PYRAMID OF CONTAINERS ---
+for (let x = -20; x <= 20; x += 5) {
+  for (let z = -20; z <= 20; z += 3) {
+    createContainer(x, z);
+  }
+}
+
+
+// Build a pyramid 5 levels tall with base size 5
+
+
     
     // Add controls
     const controls = new OrbitControls(camera, renderer.domElement);
