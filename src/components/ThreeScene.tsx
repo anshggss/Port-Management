@@ -160,11 +160,14 @@ for (let x = -20; x <= 20; x += 5) {
     
     window.addEventListener('resize', handleResize);
     
+    // Store the current mount element for cleanup
+    const currentMount = mountRef.current;
+    
     // Cleanup on unmount
     return () => {
       window.removeEventListener('resize', handleResize);
-      if (mountRef.current) {
-        mountRef.current.removeChild(renderer.domElement);
+      if (currentMount) {
+        currentMount.removeChild(renderer.domElement);
       }
       
       containers.forEach(container => {

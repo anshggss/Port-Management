@@ -35,153 +35,70 @@ import {
 import { Calendar as CalendarComponent } from "@/components/ui/calendar";
 import { format, isFuture, isPast } from "date-fns";
 import { cn } from "@/lib/utils";
+import { useContainers } from "@/hooks/useContainers";
+import { useScheduledMoves } from "@/hooks/useScheduledMoves";
+import { useMovementHistory } from "@/hooks/useMovementHistory";
+import { Container, ScheduledMove } from "@/types/container";
 
-interface Container {
-  id: string;
-  name: string;
-  location: string;
-  status: string;
-  weight: string;
-  destination: string;
-  arrivedAt: Date | null;
-  departedAt: Date | null;
-  scheduledMoves: ScheduledMove[];
-}
-
-interface ScheduledMove {
-  id: string;
-  date: Date;
-  fromLocation: string;
-  toLocation: string;
-  reason: string;
-  completed: boolean;
-}
-
-interface ContainerHistory {
-  id: string;
-  containerId: string;
-  containerName: string;
-  fromLocation: string;
-  toLocation: string;
-  movedAt: Date;
-  reason: string;
-}
-
-const initialContainers: Container[] = [
-  {
-    id: "C1024",
-    name: "GTX-7700",
-    location: "A12",
-    status: "Ready",
-    weight: "2500kg",
-    destination: "Rotterdam",
-    arrivedAt: new Date(2023, 11, 15),
-    departedAt: null,
-    scheduledMoves: [
-      {
-        id: "M1",
-        date: new Date(Date.now() + 86400000), // Tomorrow
-        fromLocation: "A12",
-        toLocation: "B05",
-        reason: "Preparing for shipment",
-        completed: false,
-      },
-    ],
-  },
-  {
-    id: "C3856",
-    name: "MSC-V230",
-    location: "B05",
-    status: "Loading",
-    weight: "3200kg",
-    destination: "Singapore",
-    arrivedAt: new Date(2023, 11, 10),
-    departedAt: null,
-    scheduledMoves: [],
-  },
-  {
-    id: "C7291",
-    name: "ONE-8532",
-    location: "D14",
-    status: "Blocked",
-    weight: "1800kg",
-    destination: "Hamburg",
-    arrivedAt: new Date(2023, 10, 5),
-    departedAt: null,
-    scheduledMoves: [],
-  },
-  {
-    id: "C5467",
-    name: "CMA-2198",
-    location: "C08",
-    status: "Ready",
-    weight: "4100kg",
-    destination: "Dubai",
-    arrivedAt: new Date(2023, 9, 20),
-    departedAt: null,
-    scheduledMoves: [],
-  },
-  {
-    id: "C9023",
-    name: "EVG-0349",
-    location: "A01",
-    status: "Offloading",
-    weight: "2900kg",
-    destination: "New York",
-    arrivedAt: new Date(2023, 10, 25),
-    departedAt: null,
-    scheduledMoves: [],
-  },
-];
-
-const initialHistory: ContainerHistory[] = [
-  {
-    id: "H1",
-    containerId: "C1024",
-    containerName: "GTX-7700",
-    fromLocation: "D05",
-    toLocation: "A12",
-    movedAt: new Date(2023, 11, 20),
-    reason: "Repositioning",
-  },
-  {
-    id: "H2",
-    containerId: "C3856",
-    containerName: "MSC-V230",
-    fromLocation: "A10",
-    toLocation: "B05",
-    movedAt: new Date(2023, 11, 18),
-    reason: "Prep for loading",
-  },
-];
+// Using Container and ScheduledMove types from types/container.ts
 
 const ContainerTable: React.FC = () => {
-  const [containers, setContainers] = useState<Container[]>(initialContainers);
+  // Use the API hooks for containers and scheduled moves
+  const {
+    containers,
+    isLoading,
+    error,
+    createContainer,
+    updateContainer,
+    deleteContainer,
+    isCreating,
+    isUpdating,
+    isDeleting,
+  } = useContainers();
+  
+  const {
+    scheduledMoves,
+    upcomingMoves,
+    isLoading: isLoadingMoves,
+    isLoadingUpcoming,
+    createMove,
+    updateMove,
+    completeMove,
+    deleteMove,
+    isCreating: isCreatingMove,
+    isCompleting,
+    isDeleting: isDeletingMove,
+  } = useScheduledMoves();
+  
+  const {
+    movementHistory,
+    isLoading: isLoadingHistory,
+    error: historyError,
+  } = useMovementHistory();
   const [searchTerm, setSearchTerm] = useState("");
   const [editContainer, setEditContainer] = useState<Container | null>(null);
   const [newContainer, setNewContainer] = useState<Partial<Container>>({
-    id: "",
-    name: "",
+    container_number: "",
     location: "",
-    status: "Ready",
-    weight: "",
+    status: "arrived",
+    type: "standard",
+    size: "20ft",
+    weight: 0,
     destination: "",
-    arrivedAt: null,
-    departedAt: null,
-    scheduledMoves: [],
   });
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
-  const [containerHistory, setContainerHistory] =
-    useState<ContainerHistory[]>(initialHistory);
   const [activeTab, setActiveTab] = useState("all");
   const [newScheduledMove, setNewScheduledMove] = useState<
-    Partial<ScheduledMove>
+    Partial<ScheduledMove> & { date?: Date }
   >({
-    date: new Date(),
-    fromLocation: "",
-    toLocation: "",
+    container_id: 0,
+    from_location: "",
+    to_location: "",
+    scheduled_time: new Date().toISOString(),
+    date: new Date(), // Add date property for the calendar picker
     reason: "",
-    completed: false,
+    assigned_to: "",
+    notes: "",
   });
   const [selectedContainer, setSelectedContainer] = useState<Container | null>(
     null
@@ -195,142 +112,117 @@ const ContainerTable: React.FC = () => {
 
   const filteredContainers = containers.filter((container) => {
     // Filter by search term
-    const matchesSearch = Object.values(container).some(
-      (value) =>
-        typeof value === "string" &&
-        value.toLowerCase().includes(searchTerm.toLowerCase())
+    const matchesSearch = (
+      container.container_number?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      container.location?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      container.status?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      container.destination?.toLowerCase().includes(searchTerm.toLowerCase())
     );
 
-    // Apply tab filtering
-    if (activeTab === "all") {
-      return matchesSearch;
-    } else if (activeTab === "scheduled") {
-      return (
-        matchesSearch &&
-        container.scheduledMoves.some((move) => !move.completed)
-      );
-    } else if (activeTab === "upcoming") {
-      return (
-        matchesSearch &&
-        container.scheduledMoves.some(
-          (move) =>
-            !move.completed &&
-            isFuture(move.date) &&
-            move.date.getTime() < Date.now() + 86400000 * 2 // Next 2 days
-        )
-      );
-    }
-
+    // Apply tab filtering - simplified for now since we don't have scheduled moves in API yet
     return matchesSearch;
   });
 
-  const handleCreate = () => {
-    const id = `C${Math.floor(1000 + Math.random() * 9000)}`;
-    const container = {
-      ...newContainer,
-      id,
-      scheduledMoves: [],
-    } as Container;
-
-    setContainers([...containers, container]);
-    setNewContainer({
-      id: "",
-      name: "",
-      location: "",
-      status: "Ready",
-      weight: "",
-      destination: "",
-      arrivedAt: null,
-      departedAt: null,
-      scheduledMoves: [],
-    });
-    setIsCreateDialogOpen(false);
+  const handleCreate = async () => {
+    try {
+      await createContainer(newContainer as Omit<Container, 'id' | 'arrived_at' | 'updated_at'>);
+      setNewContainer({
+        container_number: "",
+        location: "",
+        status: "arrived",
+        type: "standard",
+        size: "20ft",
+        weight: 0,
+        destination: "",
+      });
+      setIsCreateDialogOpen(false);
+    } catch (error) {
+      console.error('Failed to create container:', error);
+      // You can add proper error handling/toast notification here
+    }
   };
 
   const handleEdit = (container: Container) => {
     setEditContainer(container);
   };
 
-  const handleSaveEdit = () => {
+  const handleSaveEdit = async () => {
     if (!editContainer) return;
 
-    setContainers(
-      containers.map((c) => (c.id === editContainer.id ? editContainer : c))
-    );
-    setEditContainer(null);
+    try {
+      await updateContainer({ 
+        id: editContainer.id.toString(), 
+        data: editContainer 
+      });
+      setEditContainer(null);
+    } catch (error) {
+      console.error('Failed to update container:', error);
+      // You can add proper error handling/toast notification here
+    }
   };
 
-  const handleDelete = (id: string) => {
-    setContainers(containers.filter((c) => c.id !== id));
+  const handleDelete = async (id: number) => {
+    try {
+      await deleteContainer(id.toString());
+    } catch (error) {
+      console.error('Failed to delete container:', error);
+      // You can add proper error handling/toast notification here
+    }
   };
 
-  const handleCompleteMove = (containerId: string, moveId: string) => {
-    setContainers(
-      containers.map((container) => {
-        if (container.id === containerId) {
-          const move = container.scheduledMoves.find((m) => m.id === moveId);
-
-          if (move) {
-            // Add to history
-            const historyEntry: ContainerHistory = {
-              id: `H${Math.floor(1000 + Math.random() * 9000)}`,
-              containerId: container.id,
-              containerName: container.name,
-              fromLocation: move.fromLocation,
-              toLocation: move.toLocation,
-              movedAt: new Date(),
-              reason: move.reason,
-            };
-
-            setContainerHistory([...containerHistory, historyEntry]);
-
-            // Update container location
-            return {
-              ...container,
-              location: move.toLocation,
-              scheduledMoves: container.scheduledMoves.map((m) =>
-                m.id === moveId ? { ...m, completed: true } : m
-              ),
-            };
-          }
-        }
-        return container;
-      })
-    );
+  const handleCompleteMove = async (moveId: number) => {
+    try {
+      await completeMove(moveId);
+    } catch (error) {
+      console.error('Failed to complete move:', error);
+    }
   };
 
-  const handleAddScheduledMove = () => {
-    if (!selectedContainer) return;
+  const handleAddScheduledMove = async () => {
+    if (!selectedContainer || !newScheduledMove.to_location || (!newScheduledMove.date && !newScheduledMove.scheduled_time)) {
+      console.error('Missing required fields:', { 
+        selectedContainer: !!selectedContainer, 
+        toLocation: !!newScheduledMove.to_location, 
+        date: !!newScheduledMove.date,
+        scheduled_time: !!newScheduledMove.scheduled_time 
+      });
+      return;
+    }
 
-    const newMove: ScheduledMove = {
-      id: `M${Math.floor(1000 + Math.random() * 9000)}`,
-      date: newScheduledMove.date || new Date(),
-      fromLocation: newScheduledMove.fromLocation || selectedContainer.location,
-      toLocation: newScheduledMove.toLocation || "",
-      reason: newScheduledMove.reason || "",
-      completed: false,
-    };
+    try {
+      // Convert date to ISO string if date is provided
+      const scheduledTime = newScheduledMove.date 
+        ? newScheduledMove.date.toISOString() 
+        : newScheduledMove.scheduled_time;
 
-    setContainers(
-      containers.map((container) =>
-        container.id === selectedContainer.id
-          ? {
-              ...container,
-              scheduledMoves: [...container.scheduledMoves, newMove],
-            }
-          : container
-      )
-    );
+      await createMove({
+        container_id: selectedContainer.id,
+        from_location: newScheduledMove.from_location || selectedContainer.location,
+        to_location: newScheduledMove.to_location,
+        scheduled_time: scheduledTime,
+        reason: newScheduledMove.reason,
+        assigned_to: newScheduledMove.assigned_to,
+        notes: newScheduledMove.notes,
+        status: 'pending', // Ensure status is set
+      } as Omit<ScheduledMove, 'id' | 'created_at' | 'updated_at' | 'completed_at' | 'container_number'>);
 
-    setNewScheduledMove({
-      date: new Date(),
-      fromLocation: "",
-      toLocation: "",
-      reason: "",
-      completed: false,
-    });
-
-    setIsScheduleMoveDialogOpen(false);
+      // Reset form
+      setNewScheduledMove({
+        container_id: 0,
+        from_location: "",
+        to_location: "",
+        scheduled_time: new Date().toISOString(),
+        date: new Date(),
+        reason: "",
+        assigned_to: "",
+        notes: "",
+      });
+      setIsScheduleMoveDialogOpen(false);
+      
+      console.log('Scheduled move created successfully');
+    } catch (error) {
+      console.error('Failed to create scheduled move:', error);
+    }
   };
 
   const handleInputChange = (
@@ -394,15 +286,43 @@ const ContainerTable: React.FC = () => {
       setNewScheduledMove({
         ...newScheduledMove,
         date,
+        scheduled_time: date.toISOString(), // Also update scheduled_time for consistency
       });
     }
   };
 
-  const filteredHistory = containerHistory.filter(
+  const filteredHistory = movementHistory.filter(
     (entry) =>
-      entry.containerName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      entry.containerId.toLowerCase().includes(searchTerm.toLowerCase())
+      entry.container_number.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      entry.container_id.toString().includes(searchTerm.toLowerCase())
   );
+
+  if (isLoading) {
+    return (
+      <div className="space-y-4 animate-fade-in">
+        <div className="text-center py-10">
+          <p className="text-muted-foreground">Loading containers...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="space-y-4 animate-fade-in">
+        <div className="text-center py-10">
+          <p className="text-red-600">Error loading containers: {error.message}</p>
+          <Button 
+            onClick={() => window.location.reload()} 
+            variant="outline" 
+            className="mt-2"
+          >
+            Retry
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4 animate-fade-in">
@@ -430,13 +350,13 @@ const ContainerTable: React.FC = () => {
             <div className="grid gap-4 py-4">
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <label htmlFor="new-name" className="text-sm font-medium">
-                    Name
+                  <label htmlFor="new-container-number" className="text-sm font-medium">
+                    Container Number
                   </label>
                   <Input
-                    id="new-name"
-                    value={newContainer.name}
-                    onChange={(e) => handleNewContainerChange(e, "name")}
+                    id="new-container-number"
+                    value={newContainer.container_number}
+                    onChange={(e) => handleNewContainerChange(e, "container_number")}
                   />
                 </div>
                 <div className="space-y-2">
@@ -450,100 +370,44 @@ const ContainerTable: React.FC = () => {
                   />
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-3 gap-4">
+                <div className="space-y-2">
+                  <label htmlFor="new-type" className="text-sm font-medium">
+                    Type
+                  </label>
+                  <Input
+                    id="new-type"
+                    value={newContainer.type}
+                    onChange={(e) => handleNewContainerChange(e, "type")}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <label htmlFor="new-size" className="text-sm font-medium">
+                    Size
+                  </label>
+                  <Input
+                    id="new-size"
+                    value={newContainer.size}
+                    onChange={(e) => handleNewContainerChange(e, "size")}
+                  />
+                </div>
                 <div className="space-y-2">
                   <label htmlFor="new-weight" className="text-sm font-medium">
-                    Weight
+                    Weight (kg)
                   </label>
                   <Input
                     id="new-weight"
+                    type="number"
                     value={newContainer.weight}
                     onChange={(e) => handleNewContainerChange(e, "weight")}
                   />
                 </div>
-                <div className="space-y-2">
-                  <label
-                    htmlFor="new-destination"
-                    className="text-sm font-medium"
-                  >
-                    Destination
-                  </label>
-                  <Input
-                    id="new-destination"
-                    value={newContainer.destination}
-                    onChange={(e) => handleNewContainerChange(e, "destination")}
-                  />
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">Arrival Date</label>
-                  <Popover>
-                    <PopoverTrigger asChild>
-                      <Button
-                        variant={"outline"}
-                        className={cn(
-                          "w-full justify-start text-left font-normal",
-                          !newContainer.arrivedAt && "text-muted-foreground"
-                        )}
-                      >
-                        <Calendar className="mr-2 h-4 w-4" />
-                        {newContainer.arrivedAt ? (
-                          format(newContainer.arrivedAt, "PPP")
-                        ) : (
-                          <span>Pick arrival date</span>
-                        )}
-                      </Button>
-                    </PopoverTrigger>
-                    <PopoverContent className="w-auto p-0" align="start">
-                      <CalendarComponent
-                        mode="single"
-                        selected={newContainer.arrivedAt || undefined}
-                        onSelect={(date) =>
-                          handleNewContainerDateChange(date, "arrivedAt")
-                        }
-                        initialFocus
-                        className={cn("p-3 pointer-events-auto")}
-                      />
-                    </PopoverContent>
-                  </Popover>
-                </div>
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">Departure Date</label>
-                  <Popover>
-                    <PopoverTrigger asChild>
-                      <Button
-                        variant={"outline"}
-                        className={cn(
-                          "w-full justify-start text-left font-normal",
-                          !newContainer.departedAt && "text-muted-foreground"
-                        )}
-                      >
-                        <Calendar className="mr-2 h-4 w-4" />
-                        {newContainer.departedAt ? (
-                          format(newContainer.departedAt, "PPP")
-                        ) : (
-                          <span>Pick departure date</span>
-                        )}
-                      </Button>
-                    </PopoverTrigger>
-                    <PopoverContent className="w-auto p-0" align="start">
-                      <CalendarComponent
-                        mode="single"
-                        selected={newContainer.departedAt || undefined}
-                        onSelect={(date) =>
-                          handleNewContainerDateChange(date, "departedAt")
-                        }
-                        initialFocus
-                        className={cn("p-3 pointer-events-auto")}
-                      />
-                    </PopoverContent>
-                  </Popover>
-                </div>
               </div>
             </div>
             <div className="flex justify-end">
-              <Button onClick={handleCreate}>Create Container</Button>
+              <Button onClick={handleCreate} disabled={isCreating}>
+                {isCreating ? 'Creating...' : 'Create Container'}
+              </Button>
             </div>
           </DialogContent>
         </Dialog>
@@ -576,13 +440,12 @@ const ContainerTable: React.FC = () => {
                   <tr>
                     {/* Rounded corners on the first and last headers */}
                     <th className="rounded-tl-lg">ID</th>
-                    <th>Name</th>
+                    <th>Container Number</th>
+                    <th>Type</th>
+                    <th>Size</th>
                     <th>Location</th>
                     <th>Status</th>
-                    <th>Weight</th>
-                    <th>Destination</th>
                     <th>Arrived</th>
-                    <th>Departed</th>
                     <th className="w-24 text-center">Actions</th>
                   </tr>
                 </thead>
@@ -607,15 +470,39 @@ const ContainerTable: React.FC = () => {
                         )}
                       </td>
 
-                      {/* ---- Column: Name ---- */}
+                      {/* ---- Column: Container Number ---- */}
                       <td>
                         {editContainer?.id === container.id ? (
                           <Input
-                            value={editContainer.name}
-                            onChange={(e) => handleInputChange(e, "name")}
+                            value={editContainer.container_number}
+                            onChange={(e) => handleInputChange(e, "container_number")}
                           />
                         ) : (
-                          container.name
+                          container.container_number
+                        )}
+                      </td>
+
+                      {/* ---- Column: Type ---- */}
+                      <td>
+                        {editContainer?.id === container.id ? (
+                          <Input
+                            value={editContainer.type}
+                            onChange={(e) => handleInputChange(e, "type")}
+                          />
+                        ) : (
+                          container.type
+                        )}
+                      </td>
+
+                      {/* ---- Column: Size ---- */}
+                      <td>
+                        {editContainer?.id === container.id ? (
+                          <Input
+                            value={editContainer.size}
+                            onChange={(e) => handleInputChange(e, "size")}
+                          />
+                        ) : (
+                          container.size
                         )}
                       </td>
 
@@ -642,13 +529,15 @@ const ContainerTable: React.FC = () => {
                           // If not editing, show a badge with color-coded status
                           <span
                             className={`px-2 py-1 rounded-full text-xs font-medium ${
-                              container.status === "Ready"
+                              container.status === "arrived"
                                 ? "bg-green-100 text-green-800"
-                                : container.status === "Loading"
+                                : container.status === "in_transit"
                                 ? "bg-blue-100 text-blue-800"
-                                : container.status === "Offloading"
+                                : container.status === "customs_hold"
+                                ? "bg-yellow-100 text-yellow-800"
+                                : container.status === "delivered"
                                 ? "bg-purple-100 text-purple-800"
-                                : "bg-red-100 text-red-800"
+                                : "bg-gray-100 text-gray-800"
                             }`}
                           >
                             {container.status}
@@ -656,109 +545,11 @@ const ContainerTable: React.FC = () => {
                         )}
                       </td>
 
-                      {/* ---- Column: Weight ---- */}
-                      <td>
-                        {editContainer?.id === container.id ? (
-                          <Input
-                            value={editContainer.weight}
-                            onChange={(e) => handleInputChange(e, "weight")}
-                          />
-                        ) : (
-                          container.weight
-                        )}
-                      </td>
-
-                      {/* ---- Column: Destination ---- */}
-                      <td>
-                        {editContainer?.id === container.id ? (
-                          <Input
-                            value={editContainer.destination}
-                            onChange={(e) =>
-                              handleInputChange(e, "destination")
-                            }
-                          />
-                        ) : (
-                          container.destination
-                        )}
-                      </td>
 
                       {/* ---- Column: Arrived Date ---- */}
                       <td>
-                        {editContainer?.id === container.id ? (
-                          // If editing → show a popover calendar
-                          <Popover>
-                            <PopoverTrigger asChild>
-                              <Button
-                                variant={"outline"}
-                                size="sm"
-                                className="w-[130px] justify-start font-normal"
-                              >
-                                <Calendar className="mr-2 h-4 w-4" />
-                                {editContainer.arrivedAt ? (
-                                  format(editContainer.arrivedAt, "PP") // formatted date
-                                ) : (
-                                  <span>Set date</span>
-                                )}
-                              </Button>
-                            </PopoverTrigger>
-                            <PopoverContent
-                              className="w-auto p-0"
-                              align="start"
-                            >
-                              <CalendarComponent
-                                mode="single"
-                                selected={editContainer.arrivedAt || undefined}
-                                onSelect={(date) =>
-                                  handleDateChange(date, "arrivedAt")
-                                }
-                                initialFocus
-                                className={cn("p-3 pointer-events-auto")}
-                              />
-                            </PopoverContent>
-                          </Popover>
-                        ) : // Otherwise show formatted date or "-"
-                        container.arrivedAt ? (
-                          format(container.arrivedAt, "PP")
-                        ) : (
-                          "-"
-                        )}
-                      </td>
-
-                      {/* ---- Column: Departed Date ---- */}
-                      <td>
-                        {editContainer?.id === container.id ? (
-                          <Popover>
-                            <PopoverTrigger asChild>
-                              <Button
-                                variant={"outline"}
-                                size="sm"
-                                className="w-[130px] justify-start font-normal"
-                              >
-                                <Calendar className="mr-2 h-4 w-4" />
-                                {editContainer.departedAt ? (
-                                  format(editContainer.departedAt, "PP")
-                                ) : (
-                                  <span>Set date</span>
-                                )}
-                              </Button>
-                            </PopoverTrigger>
-                            <PopoverContent
-                              className="w-auto p-0"
-                              align="start"
-                            >
-                              <CalendarComponent
-                                mode="single"
-                                selected={editContainer.departedAt || undefined}
-                                onSelect={(date) =>
-                                  handleDateChange(date, "departedAt")
-                                }
-                                initialFocus
-                                className={cn("p-3 pointer-events-auto")}
-                              />
-                            </PopoverContent>
-                          </Popover>
-                        ) : container.departedAt ? (
-                          format(container.departedAt, "PP")
+                        {container.arrived_at ? (
+                          format(new Date(container.arrived_at), "PP")
                         ) : (
                           "-"
                         )}
@@ -789,234 +580,7 @@ const ContainerTable: React.FC = () => {
                                   setSelectedContainer(container);
                                   setNewScheduledMove({
                                     ...newScheduledMove,
-                                    fromLocation: container.location,
-                                  });
-                                  setIsScheduleMoveDialogOpen(true);
-                                }}
-                              >
-                                <Clock className="mr-2 h-4 w-4" />
-                                Schedule Move
-                              </DropdownMenuItem>
-                              {/* Edit row */}
-                              <DropdownMenuItem
-                                onClick={() => handleEdit(container)}
-                              >
-                                <Edit className="mr-2 h-4 w-4" />
-                                Edit
-                              </DropdownMenuItem>
-                              {/* Delete row */}
-                              <DropdownMenuItem
-                                onClick={() => handleDelete(container.id)}
-                              >
-                                <Trash2 className="mr-2 h-4 w-4" />
-                                Delete
-                              </DropdownMenuItem>
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                  {filteredContainers.map((container) => (
-                    <tr key={container.id} className="animate-slide-up">
-                      {/* ---- Column: ID ---- */}
-                      <td>
-                        {editContainer?.id === container.id ? (
-                          // If this row is being edited → show an Input
-                          <Input
-                            value={editContainer.id}
-                            onChange={(e) => handleInputChange(e, "id")}
-                            disabled // ID cannot be changed
-                          />
-                        ) : (
-                          // Otherwise → just show the value
-                          container.id
-                        )}
-                      </td>
-
-                      {/* ---- Column: Name ---- */}
-                      <td>
-                        {editContainer?.id === container.id ? (
-                          <Input
-                            value={editContainer.name}
-                            onChange={(e) => handleInputChange(e, "name")}
-                          />
-                        ) : (
-                          container.name
-                        )}
-                      </td>
-
-                      {/* ---- Column: Location ---- */}
-                      <td>
-                        {editContainer?.id === container.id ? (
-                          <Input
-                            value={editContainer.location}
-                            onChange={(e) => handleInputChange(e, "location")}
-                          />
-                        ) : (
-                          container.location
-                        )}
-                      </td>
-
-                      {/* ---- Column: Status ---- */}
-                      <td>
-                        {editContainer?.id === container.id ? (
-                          <Input
-                            value={editContainer.status}
-                            onChange={(e) => handleInputChange(e, "status")}
-                          />
-                        ) : (
-                          // If not editing, show a badge with color-coded status
-                          <span
-                            className={`px-2 py-1 rounded-full text-xs font-medium ${
-                              container.status === "Ready"
-                                ? "bg-green-100 text-green-800"
-                                : container.status === "Loading"
-                                ? "bg-blue-100 text-blue-800"
-                                : container.status === "Offloading"
-                                ? "bg-purple-100 text-purple-800"
-                                : "bg-red-100 text-red-800"
-                            }`}
-                          >
-                            {container.status}
-                          </span>
-                        )}
-                      </td>
-
-                      {/* ---- Column: Weight ---- */}
-                      <td>
-                        {editContainer?.id === container.id ? (
-                          <Input
-                            value={editContainer.weight}
-                            onChange={(e) => handleInputChange(e, "weight")}
-                          />
-                        ) : (
-                          container.weight
-                        )}
-                      </td>
-
-                      {/* ---- Column: Destination ---- */}
-                      <td>
-                        {editContainer?.id === container.id ? (
-                          <Input
-                            value={editContainer.destination}
-                            onChange={(e) =>
-                              handleInputChange(e, "destination")
-                            }
-                          />
-                        ) : (
-                          container.destination
-                        )}
-                      </td>
-
-                      {/* ---- Column: Arrived Date ---- */}
-                      <td>
-                        {editContainer?.id === container.id ? (
-                          // If editing → show a popover calendar
-                          <Popover>
-                            <PopoverTrigger asChild>
-                              <Button
-                                variant={"outline"}
-                                size="sm"
-                                className="w-[130px] justify-start font-normal"
-                              >
-                                <Calendar className="mr-2 h-4 w-4" />
-                                {editContainer.arrivedAt ? (
-                                  format(editContainer.arrivedAt, "PP") // formatted date
-                                ) : (
-                                  <span>Set date</span>
-                                )}
-                              </Button>
-                            </PopoverTrigger>
-                            <PopoverContent
-                              className="w-auto p-0"
-                              align="start"
-                            >
-                              <CalendarComponent
-                                mode="single"
-                                selected={editContainer.arrivedAt || undefined}
-                                onSelect={(date) =>
-                                  handleDateChange(date, "arrivedAt")
-                                }
-                                initialFocus
-                                className={cn("p-3 pointer-events-auto")}
-                              />
-                            </PopoverContent>
-                          </Popover>
-                        ) : // Otherwise show formatted date or "-"
-                        container.arrivedAt ? (
-                          format(container.arrivedAt, "PP")
-                        ) : (
-                          "-"
-                        )}
-                      </td>
-
-                      {/* ---- Column: Departed Date ---- */}
-                      <td>
-                        {editContainer?.id === container.id ? (
-                          <Popover>
-                            <PopoverTrigger asChild>
-                              <Button
-                                variant={"outline"}
-                                size="sm"
-                                className="w-[130px] justify-start font-normal"
-                              >
-                                <Calendar className="mr-2 h-4 w-4" />
-                                {editContainer.departedAt ? (
-                                  format(editContainer.departedAt, "PP")
-                                ) : (
-                                  <span>Set date</span>
-                                )}
-                              </Button>
-                            </PopoverTrigger>
-                            <PopoverContent
-                              className="w-auto p-0"
-                              align="start"
-                            >
-                              <CalendarComponent
-                                mode="single"
-                                selected={editContainer.departedAt || undefined}
-                                onSelect={(date) =>
-                                  handleDateChange(date, "departedAt")
-                                }
-                                initialFocus
-                                className={cn("p-3 pointer-events-auto")}
-                              />
-                            </PopoverContent>
-                          </Popover>
-                        ) : container.departedAt ? (
-                          format(container.departedAt, "PP")
-                        ) : (
-                          "-"
-                        )}
-                      </td>
-
-                      {/* ---- Column: Actions ---- */}
-                      <td className="text-right">
-                        {editContainer?.id === container.id ? (
-                          // If in edit mode → show Save button
-                          <Button size="sm" onClick={handleSaveEdit}>
-                            Save
-                          </Button>
-                        ) : (
-                          // Otherwise → show dropdown menu with actions
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <Button variant="ghost" size="icon">
-                                <MoreHorizontal className="h-4 w-4" />
-                                <span className="sr-only">Open menu</span>
-                              </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                              <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                              <DropdownMenuSeparator />
-                              {/* Schedule Move */}
-                              <DropdownMenuItem
-                                onClick={() => {
-                                  setSelectedContainer(container);
-                                  setNewScheduledMove({
-                                    ...newScheduledMove,
-                                    fromLocation: container.location,
+                                    from_location: container.location,
                                   });
                                   setIsScheduleMoveDialogOpen(true);
                                 }}
@@ -1049,7 +613,7 @@ const ContainerTable: React.FC = () => {
                   {filteredContainers.length === 0 && (
                     <tr>
                       <td
-                        colSpan={9}
+                        colSpan={8}
                         className="text-center py-10 text-muted-foreground"
                       >
                         No containers found. Try adjusting your search.
@@ -1080,62 +644,68 @@ const ContainerTable: React.FC = () => {
                 </tr>
               </thead>
               <tbody>
-                {filteredContainers
-                  .filter((container) =>
-                    container.scheduledMoves.some((move) => !move.completed)
-                  )
-                  .flatMap((container) =>
-                    container.scheduledMoves
-                      .filter((move) => !move.completed)
-                      .map((move) => (
-                        <tr
-                          key={`${container.id}-${move.id}`}
-                          className="animate-slide-up"
-                        >
-                          <td>
-                            <div className="flex flex-col">
-                              <span className="font-medium">
-                                {container.name}
-                              </span>
-                              <span className="text-xs text-muted-foreground">
-                                {container.id}
-                              </span>
-                            </div>
-                          </td>
-                          <td>
-                            <div className="flex items-center">
-                              <Calendar className="mr-2 h-4 w-4 text-muted-foreground" />
-                              {format(move.date, "PPP")}
-                            </div>
-                          </td>
-                          <td>{move.fromLocation}</td>
-                          <td>{move.toLocation}</td>
-                          <td>{move.reason}</td>
-                          <td>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="w-full"
-                              onClick={() =>
-                                handleCompleteMove(container.id, move.id)
-                              }
-                            >
-                              Complete
-                            </Button>
-                          </td>
-                        </tr>
-                      ))
-                  )}
-
-                {filteredContainers.filter((container) =>
-                  container.scheduledMoves.some((move) => !move.completed)
-                ).length === 0 && (
+                {isLoadingMoves ? (
                   <tr>
                     <td
                       colSpan={6}
                       className="text-center py-10 text-muted-foreground"
                     >
-                      No scheduled moves found.
+                      Loading scheduled moves...
+                    </td>
+                  </tr>
+                ) : scheduledMoves.filter(move => move.status === 'pending').map((move) => (
+                  <tr key={move.id} className="animate-slide-up">
+                    <td>
+                      <div className="flex flex-col">
+                        <span className="font-medium">
+                          {move.container_number}
+                        </span>
+                        <span className="text-xs text-muted-foreground">
+                          ID: {move.container_id}
+                        </span>
+                      </div>
+                    </td>
+                    <td>
+                      <div className="flex items-center">
+                        <Calendar className="mr-2 h-4 w-4 text-muted-foreground" />
+                        {format(new Date(move.scheduled_time), "PPP p")}
+                      </div>
+                    </td>
+                    <td>{move.from_location}</td>
+                    <td>{move.to_location}</td>
+                    <td>{move.reason || '-'}</td>
+                    <td>
+                      <div className="flex gap-2">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-7 px-2"
+                          onClick={() => handleCompleteMove(move.id)}
+                          disabled={isCompleting}
+                        >
+                          {isCompleting ? 'Completing...' : 'Complete'}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-7 px-2 text-red-600 hover:text-red-700"
+                          onClick={() => deleteMove(move.id)}
+                          disabled={isDeletingMove}
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+                
+                {!isLoadingMoves && scheduledMoves.filter(move => move.status === 'pending').length === 0 && (
+                  <tr>
+                    <td
+                      colSpan={6}
+                      className="text-center py-10 text-muted-foreground"
+                    >
+                      No pending scheduled moves found.
                     </td>
                   </tr>
                 )}
@@ -1163,71 +733,86 @@ const ContainerTable: React.FC = () => {
                 </tr>
               </thead>
               <tbody>
-                {filteredContainers
-                  .filter((container) =>
-                    container.scheduledMoves.some(
-                      (move) =>
-                        !move.completed &&
-                        isFuture(move.date) &&
-                        move.date.getTime() < Date.now() + 86400000 * 2 // Next 2 days
-                    )
-                  )
-                  .flatMap((container) =>
-                    container.scheduledMoves
-                      .filter(
-                        (move) =>
-                          !move.completed &&
-                          isFuture(move.date) &&
-                          move.date.getTime() < Date.now() + 86400000 * 2
-                      )
-                      .map((move) => (
-                        <tr
-                          key={`${container.id}-${move.id}`}
-                          className="animate-slide-up"
-                        >
-                          <td>
-                            <div className="flex flex-col">
-                              <span className="font-medium">
-                                {container.name}
+                {isLoadingUpcoming ? (
+                  <tr>
+                    <td
+                      colSpan={6}
+                      className="text-center py-10 text-muted-foreground"
+                    >
+                      Loading upcoming moves...
+                    </td>
+                  </tr>
+                ) : upcomingMoves.map((move) => {
+                  const scheduledDate = new Date(move.scheduled_time);
+                  const hoursUntil = Math.round((scheduledDate.getTime() - new Date().getTime()) / (1000 * 60 * 60));
+                  const isUrgent = hoursUntil <= 6;
+                  
+                  return (
+                    <tr key={move.id} className={cn(
+                      "animate-slide-up",
+                      isUrgent && "bg-red-50 border-l-2 border-l-red-500"
+                    )}>
+                      <td>
+                        <div className="flex flex-col">
+                          <div className="flex items-center gap-2">
+                            <span className="font-medium">
+                              {move.container_number}
+                            </span>
+                            {isUrgent && (
+                              <span className="bg-red-100 text-red-800 text-xs px-2 py-0.5 rounded-full">
+                                Urgent
                               </span>
-                              <span className="text-xs text-muted-foreground">
-                                {container.id}
-                              </span>
-                            </div>
-                          </td>
-                          <td>
-                            <div className="flex items-center">
-                              <Calendar className="mr-2 h-4 w-4 text-muted-foreground" />
-                              {format(move.date, "PPP")}
-                            </div>
-                          </td>
-                          <td>{move.fromLocation}</td>
-                          <td>{move.toLocation}</td>
-                          <td>{move.reason}</td>
-                          <td>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="w-full"
-                              onClick={() =>
-                                handleCompleteMove(container.id, move.id)
-                              }
-                            >
-                              Complete
-                            </Button>
-                          </td>
-                        </tr>
-                      ))
-                  )}
-
-                {filteredContainers.filter((container) =>
-                  container.scheduledMoves.some(
-                    (move) =>
-                      !move.completed &&
-                      isFuture(move.date) &&
-                      move.date.getTime() < Date.now() + 86400000 * 2
-                  )
-                ).length === 0 && (
+                            )}
+                          </div>
+                          <span className="text-xs text-muted-foreground">
+                            ID: {move.container_id}
+                          </span>
+                        </div>
+                      </td>
+                      <td>
+                        <div className="flex flex-col">
+                          <div className="flex items-center text-sm">
+                            <Calendar className="mr-2 h-4 w-4 text-muted-foreground" />
+                            {format(scheduledDate, "PPP p")}
+                          </div>
+                          <span className={cn(
+                            "text-xs",
+                            isUrgent ? "text-red-600 font-medium" : "text-muted-foreground"
+                          )}>
+                            {hoursUntil > 0 ? `in ${hoursUntil}h` : `${Math.abs(hoursUntil)}h overdue`}
+                          </span>
+                        </div>
+                      </td>
+                      <td>{move.from_location}</td>
+                      <td>{move.to_location}</td>
+                      <td>{move.reason || '-'}</td>
+                      <td>
+                        <div className="flex gap-2">
+                          <Button
+                            size="sm"
+                            variant={isUrgent ? "default" : "outline"}
+                            className="h-7 px-2"
+                            onClick={() => handleCompleteMove(move.id)}
+                            disabled={isCompleting}
+                          >
+                            {isCompleting ? 'Completing...' : 'Complete'}
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-7 px-2 text-red-600 hover:text-red-700"
+                            onClick={() => deleteMove(move.id)}
+                            disabled={isDeletingMove}
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+                
+                {!isLoadingUpcoming && upcomingMoves.length === 0 && (
                   <tr>
                     <td
                       colSpan={6}
@@ -1270,24 +855,42 @@ const ContainerTable: React.FC = () => {
               </tr>
             </thead>
             <tbody>
-              {filteredHistory.map((entry) => (
+              {isLoadingHistory ? (
+                <tr>
+                  <td
+                    colSpan={5}
+                    className="text-center py-10 text-muted-foreground"
+                  >
+                    Loading movement history...
+                  </td>
+                </tr>
+              ) : historyError ? (
+                <tr>
+                  <td
+                    colSpan={5}
+                    className="text-center py-10 text-red-600"
+                  >
+                    Error loading movement history: {historyError.message}
+                  </td>
+                </tr>
+              ) : filteredHistory.map((entry) => (
                 <tr key={entry.id} className="animate-slide-up">
                   <td>
                     <div className="flex flex-col">
-                      <span className="font-medium">{entry.containerName}</span>
+                      <span className="font-medium">{entry.container_number}</span>
                       <span className="text-xs text-muted-foreground">
-                        {entry.containerId}
+                        ID: {entry.container_id}
                       </span>
                     </div>
                   </td>
-                  <td>{entry.fromLocation}</td>
-                  <td>{entry.toLocation}</td>
-                  <td>{format(entry.movedAt, "PPP")}</td>
-                  <td>{entry.reason}</td>
+                  <td>{entry.from_location || '-'}</td>
+                  <td>{entry.to_location}</td>
+                  <td>{format(new Date(entry.moved_at), "PPP")}</td>
+                  <td>{entry.reason || '-'}</td>
                 </tr>
               ))}
 
-              {filteredHistory.length === 0 && (
+              {!isLoadingHistory && !historyError && filteredHistory.length === 0 && (
                 <tr>
                   <td
                     colSpan={5}
@@ -1317,7 +920,7 @@ const ContainerTable: React.FC = () => {
                 <span className="text-sm text-muted-foreground">
                   Container: {selectedContainer.id}
                 </span>
-                <span className="font-medium">{selectedContainer.name}</span>
+                <span className="font-medium">{selectedContainer.container_number}</span>
               </div>
             )}
             <div className="space-y-2">
@@ -1330,7 +933,7 @@ const ContainerTable: React.FC = () => {
                   >
                     <Calendar className="mr-2 h-4 w-4" />
                     {newScheduledMove.date ? (
-                      format(newScheduledMove.date, "PPP")
+                      format(new Date(newScheduledMove.date), "PPP")
                     ) : (
                       <span>Pick a date</span>
                     )}
@@ -1354,8 +957,8 @@ const ContainerTable: React.FC = () => {
                 </label>
                 <Input
                   id="from-location"
-                  value={newScheduledMove.fromLocation}
-                  onChange={(e) => handleNewMoveChange(e, "fromLocation")}
+                  value={newScheduledMove.from_location}
+                  onChange={(e) => handleNewMoveChange(e, "from_location")}
                 />
               </div>
               <div className="space-y-2">
@@ -1364,8 +967,8 @@ const ContainerTable: React.FC = () => {
                 </label>
                 <Input
                   id="to-location"
-                  value={newScheduledMove.toLocation}
-                  onChange={(e) => handleNewMoveChange(e, "toLocation")}
+                  value={newScheduledMove.to_location}
+                  onChange={(e) => handleNewMoveChange(e, "to_location")}
                 />
               </div>
             </div>
