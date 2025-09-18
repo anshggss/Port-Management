@@ -628,7 +628,7 @@ const ContainerTable: React.FC = () => {
 
         <TabsContent value="scheduled" className="pt-4 rounded-lg">
           <div className="overflow-hidden rounded-lg">
-              <div className="max-h-[400px] w-[1182px] w-full card-glass overflow-y-auto [&::-webkit-scrollbar]:w-2  [&::-webkit-scrollbar-track]:bg-[#D0D3FB]
+              <div className="max-h-[400px] w-[1182px] card-glass overflow-y-auto [&::-webkit-scrollbar]:w-2  [&::-webkit-scrollbar-track]:bg-[#D0D3FB]
   [&::-webkit-scrollbar-thumb]:bg-[#5865F2]
   dark:[&::-webkit-scrollbar-track]:bg-neutral-400
   dark:[&::-webkit-scrollbar-thumb]:bg-neutral-900">
